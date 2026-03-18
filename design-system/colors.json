@@ -1,0 +1,13 @@
+{
+  "Background Primary": "#1A0F0A",
+  "Background Secondary": "#22130D",
+  "Accent Primary": "#FF7A1A",
+  "Accent Glow": "rgba(255,122,26,0.2)",
+  "Text Primary": "#FFFFFF",
+  "Text Secondary": "#B3A9A3",
+  "Success": "#22C55E",
+  "Warning": "#F59E0B",
+  "Info": "#3B82F6",
+  "Danger": "#EF4444",
+  "Border": "rgba(255,255,255,0.08)"
+}

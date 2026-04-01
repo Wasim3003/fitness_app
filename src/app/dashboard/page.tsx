@@ -1,401 +1,182 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { Flame, Droplets, Zap, TrendingUp, Plus, Scale } from "lucide-react";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell
-} from "recharts";
-import {
-  calculateBMR, calculateTDEE, calculateGoalCalories,
-  type ActivityLevel, type GoalType
-} from "@/lib/fitness";
-
-interface User {
-  name?: string;
-  age?: number;
-  gender?: string;
-  height?: number;
-  weight?: number;
-  activityLevel?: string;
-  goalType?: string;
-}
-
-interface DailyLog {
-  id: string;
-  date: string;
-  caloriesConsumed: number;
-  waterIntake: number;
-  steps: number;
-  workout?: string;
-}
-
-interface LogFormState {
-  calories: string;
-  water: string;
-  steps: string;
-  workout: string;
-}
+import Link from "next/link";
 
 export default function DashboardPage() {
-  const [user, setUser] = useState<User | null>(null);
-  const [logs, setLogs] = useState<DailyLog[]>([]);
-  const [todayLog, setTodayLog] = useState<DailyLog | null>(null);
-  const [form, setForm] = useState<LogFormState>({ calories: "", water: "", steps: "", workout: "" });
-  const [saving, setSaving] = useState(false);
-  const [showForm, setShowForm] = useState(false);
-  const [today, setToday] = useState<string>("");
-
-  const fetchData = useCallback(async () => {
-    const [profileRes, logsRes] = await Promise.all([
-      fetch("/api/user/profile"),
-      fetch("/api/logs/daily?limit=30"),
-    ]);
-    const profileData = await profileRes.json();
-    const logsData = await logsRes.json();
-
-    setUser(profileData.user);
-    setLogs(logsData.logs || []);
-    const tl = (logsData.logs || []).find((l: DailyLog) => l.date === today) || null;
-    setTodayLog(tl);
-    if (tl) {
-      setForm({
-        calories: String(tl.caloriesConsumed || ""),
-        water: String(tl.waterIntake || ""),
-        steps: String(tl.steps || ""),
-        workout: tl.workout || "",
-      });
-    }
-  }, [today]);
-
-  useEffect(() => {
-    setToday(new Date().toISOString().split("T")[0]);
-  }, []);
-
-  useEffect(() => { 
-    if (today) fetchData(); 
-  }, [today, fetchData]);
-
-  // Compute stats
-  let calorieTarget = 2000;
-  let bmr = 0;
-  if (user?.age && user?.gender && user?.weight && user?.height) {
-    bmr = calculateBMR(user.gender, user.weight, user.height, user.age);
-    const tdee = calculateTDEE(bmr, (user.activityLevel || "sedentary") as ActivityLevel);
-    const goalCals = calculateGoalCalories(tdee, (user.goalType || "maintain") as GoalType);
-    calorieTarget = goalCals.recommended;
-  }
-
-  const caloriesConsumed = todayLog?.caloriesConsumed ?? 0;
-  const waterIntake = todayLog?.waterIntake ?? 0;
-  const steps = todayLog?.steps ?? 0;
-
-  // Streak
-  const logDates = new Set(logs.map((l) => l.date));
-  let streak = 0;
-  const cursor = new Date();
-  cursor.setHours(0, 0, 0, 0);
-  while (true) {
-    const ds = cursor.toISOString().split("T")[0];
-    if (logDates.has(ds)) { streak++; cursor.setDate(cursor.getDate() - 1); }
-    else break;
-  }
-
-  // Chart data — last 7 days
-  const chartData = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    const dateStr = d.toISOString().split("T")[0];
-    const log = logs.find((l) => l.date === dateStr);
-    return {
-      day: d.toLocaleDateString("en-US", { weekday: "short" }),
-      calories: log?.caloriesConsumed ?? 0,
-      target: calorieTarget,
-    };
-  });
-
-  async function handleSave() {
-    if (!form.calories && !form.water && !form.steps) return;
-    setSaving(true);
-    await fetch("/api/logs/daily", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        date: today,
-        caloriesConsumed: parseInt(form.calories) || 0,
-        waterIntake: parseFloat(form.water) || 0,
-        steps: parseInt(form.steps) || 0,
-        workout: form.workout || null,
-      }),
-    });
-    setSaving(false);
-    setShowForm(false);
-    fetchData();
-  }
-
-  const caloriePct = calorieTarget > 0 ? Math.min(100, Math.round((caloriesConsumed / calorieTarget) * 100)) : 0;
-  const waterPct = Math.min(100, Math.round((waterIntake / 2.5) * 100));
-
-  const todayFormatted = useMemo(() => {
-    if (!today) return "";
-    return new Date(today + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-  }, [today]);
-
-  const todayShort = useMemo(() => {
-    if (!today) return "";
-    return new Date(today + "T00:00:00").toLocaleDateString("en-US", { weekday: "short" });
-  }, [today]);
-
   return (
-    <div className="p-6 md:p-8 max-w-6xl mx-auto">
+    <div className="p-12 pt-20 pb-48 w-full font-display flex flex-col gap-20 lg:gap-24">
       {/* Header */}
-      <div className="mb-8 animate-slide-up">
-        <h1 className="text-2xl md:text-3xl font-black text-text">
-          Welcome back, <span className="text-primary">{user?.name?.split(" ")[0] ?? "Athlete"}</span> 👋
-        </h1>
-        <p className="text-text-secondary text-sm mt-1">
-          {todayFormatted}
-        </p>
-      </div>
-
-      {/* Stat Cards */}
-      <div className="flex flex-col md:flex-row flex-wrap gap-8 mb-12 stagger-children">
-        {/* Calories */}
-        <div className="flex-1 min-w-[240px] glass-card rounded-2xl p-8 animate-slide-up hover:border-primary/20 transition-all">
-          <div className="flex items-start justify-between mb-6">
-            <div>
-              <p className="text-xs text-text-secondary font-medium uppercase tracking-wider mb-2">Calories</p>
-              <p className="text-3xl font-black text-text">{caloriesConsumed.toLocaleString()}</p>
-              <p className="text-xs text-text-secondary mt-1">/ {calorieTarget.toLocaleString()} kcal</p>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-orange-500/10 flex items-center justify-center">
-              <Flame className="w-6 h-6 text-primary" />
-            </div>
-          </div>
-          <div className="progress-bar mb-3">
-            <div className="progress-fill" style={{ width: `${caloriePct}%` }} />
-          </div>
-          <p className="text-xs text-text-secondary">{caloriePct}% of daily goal</p>
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10 mt-10 md:mt-0">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Welcome back, Alex!</h2>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">You&apos;ve hit 85% of your target this week. Keep going!</p>
         </div>
-
-        {/* Water */}
-        <div className="flex-1 min-w-[240px] glass-card rounded-2xl p-8 animate-slide-up hover:border-primary/20 transition-all">
-          <div className="flex items-start justify-between mb-6">
-            <div>
-              <p className="text-xs text-text-secondary font-medium uppercase tracking-wider mb-2">Water</p>
-              <p className="text-3xl font-black text-text">{waterIntake.toFixed(1)}L</p>
-              <p className="text-xs text-text-secondary mt-1">/ 2.5 Liters</p>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center">
-              <Droplets className="w-6 h-6 text-blue-400" />
-            </div>
-          </div>
-          <div className="progress-bar mb-3">
-            <div className="progress-fill" style={{ width: `${waterPct}%`, background: "linear-gradient(90deg,#3b82f6,#60a5fa)" }} />
-          </div>
-          <p className="text-xs text-text-secondary">{waterPct}% hydrated</p>
+        <div className="flex gap-3">
+          <button className="flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-xl font-bold hover:bg-primary/90 transition-all shadow-lg shadow-primary/20">
+            <span className="material-symbols-outlined">add_circle</span>
+            Log Meal
+          </button>
+          <button className="flex items-center gap-2 bg-slate-200 dark:bg-white/5 text-slate-900 dark:text-white px-5 py-2.5 rounded-xl font-bold hover:bg-slate-300 dark:hover:bg-white/10 transition-all border border-slate-300 dark:border-white/10">
+            <span className="material-symbols-outlined text-primary">water_drop</span>
+            Log Water
+          </button>
         </div>
-
-        {/* Streak */}
-        <div className="flex-1 min-w-[240px] glass-card rounded-2xl p-8 animate-slide-up hover:border-primary/20 transition-all">
-          <div className="flex items-start justify-between mb-6">
-            <div>
-              <p className="text-xs text-text-secondary font-medium uppercase tracking-wider mb-2">Streak</p>
-              <p className="text-3xl font-black text-primary">{streak} Days</p>
-              <p className="text-xs text-text-secondary mt-1">Keep it alive!</p>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
-              <Zap className="w-6 h-6 text-primary animate-streak-glow" />
-            </div>
+      </header>
+      
+      {/* Summary Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-20">
+        {/* Calorie Card */}
+        <div className="bg-white dark:bg-background-dark border border-slate-200 dark:border-primary/10 rounded-xl p-6 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-slate-500 dark:text-slate-400 font-medium">Daily Calories</span>
+            <span className="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg">local_fire_department</span>
           </div>
-          <div className="flex gap-1.5">
-            {Array.from({ length: 7 }, (_, i) => {
-              const d = new Date();
-              d.setDate(d.getDate() - (6 - i));
-              const ds = d.toISOString().split("T")[0];
-              return (
-                <div key={i} className={`streak-dot w-3 h-3 ${logDates.has(ds) ? "" : "inactive"}`} />
-              );
-            })}
+          <div className="flex items-end gap-2 mb-2">
+            <span className="text-3xl font-bold text-slate-900 dark:text-white">1,840</span>
+            <span className="text-slate-400 dark:text-slate-500 font-medium mb-1">/ 2,300 kcal</span>
           </div>
+          <div className="w-full bg-slate-100 dark:border-white/5 dark:bg-white/5 h-2 rounded-full overflow-hidden">
+            <div className="bg-primary h-full rounded-full" style={{ width: "80%" }}></div>
+          </div>
+          <p className="text-sm mt-3 text-slate-500 dark:text-slate-400 flex items-center gap-1">
+            <span className="material-symbols-outlined text-xs">info</span>
+            460 kcal remaining for today
+          </p>
         </div>
-
-        {/* Steps */}
-        <div className="flex-1 min-w-[240px] glass-card rounded-2xl p-8 animate-slide-up hover:border-primary/20 transition-all">
-          <div className="flex items-start justify-between mb-6">
-            <div>
-              <p className="text-xs text-text-secondary font-medium uppercase tracking-wider mb-2">Steps</p>
-              <p className="text-3xl font-black text-text">{steps.toLocaleString()}</p>
-              <p className="text-xs text-text-secondary mt-1">/ 10,000 goal</p>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-green-500/10 flex items-center justify-center">
-              <TrendingUp className="w-6 h-6 text-green-400" />
-            </div>
+        
+        {/* Water Card */}
+        <div className="bg-white dark:bg-background-dark border border-slate-200 dark:border-primary/10 rounded-xl p-6 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-slate-500 dark:text-slate-400 font-medium">Water Intake</span>
+            <span className="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg">opacity</span>
           </div>
-          <div className="progress-bar mb-3">
-            <div className="progress-fill" style={{ width: `${Math.min(100, (steps / 10000) * 100)}%`, background: "linear-gradient(90deg,#16a34a,#4ade80)" }} />
+          <div className="flex items-end gap-2 mb-2">
+            <span className="text-3xl font-bold text-slate-900 dark:text-white">1.2</span>
+            <span className="text-slate-400 dark:text-slate-500 font-medium mb-1">/ 2.5 Liters</span>
           </div>
-          <p className="text-xs text-text-secondary">{Math.round((steps / 10000) * 100)}% of goal</p>
+          <div className="w-full bg-slate-100 dark:bg-white/5 h-2 rounded-full overflow-hidden">
+            <div className="bg-primary h-full rounded-full" style={{ width: "48%" }}></div>
+          </div>
+          <p className="text-sm mt-3 text-primary font-bold flex items-center gap-1">
+            <span className="material-symbols-outlined text-xs">trending_up</span>
+            +0.5L since last hour
+          </p>
+        </div>
+        
+        {/* Streak Card */}
+        <div className="bg-white dark:bg-background-dark border border-slate-200 dark:border-primary/10 rounded-xl p-6 shadow-sm relative overflow-hidden">
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-slate-500 dark:text-slate-400 font-medium">Current Streak</span>
+            <span className="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg filled-icon">workspace_premium</span>
+          </div>
+          <div className="flex items-end gap-2 mb-2">
+            <span className="text-3xl font-bold text-slate-900 dark:text-white">14 Days</span>
+          </div>
+          <div className="flex gap-1 mt-3">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="h-1.5 flex-1 bg-primary rounded-full drop-shadow-[0_0_4px_rgba(242,108,13,0.5)]"></div>
+            ))}
+            {[6, 7].map((i) => (
+              <div key={i} className="h-1.5 flex-1 bg-slate-200 dark:bg-white/10 rounded-full"></div>
+            ))}
+          </div>
+          <p className="text-sm mt-3 text-slate-500 dark:text-slate-400">Personal best is 21 days</p>
         </div>
       </div>
-
-      {/* Chart + Quick Log */}
-      <div className="flex flex-col lg:flex-row gap-8 mb-10 w-full">
-        {/* Bar Chart */}
-        <div className="flex-[2] glass-card rounded-2xl p-8">
+      
+      {/* Charts Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+        {/* Calorie Trend Chart */}
+        <div className="bg-white dark:bg-background-dark border border-slate-200 dark:border-primary/10 rounded-xl p-6 shadow-sm">
           <div className="flex items-center justify-between mb-8">
-            <h2 className="text-lg font-bold text-text">7-Day Calorie Overview</h2>
-            <span className="text-xs text-text-secondary bg-white/5 px-3 py-1.5 rounded-full border border-white/5">Trend Analysis</span>
+            <h3 className="font-bold text-lg text-slate-900 dark:text-white">Calories vs Target</h3>
+            <select className="bg-transparent border-none text-sm text-primary font-bold focus:ring-0 cursor-pointer outline-none">
+              <option>Last 7 Days</option>
+              <option>Last 30 Days</option>
+            </select>
           </div>
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={chartData} barSize={32}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(42,24,0,0.5)" vertical={false} />
-              <XAxis dataKey="day" tick={{ fill: "#9ca3af", fontSize: 12 }} axisLine={false} tickLine={false} dy={10} />
-              <YAxis tick={{ fill: "#9ca3af", fontSize: 12 }} axisLine={false} tickLine={false} dx={-10} />
-              <Tooltip
-                contentStyle={{ background: "#111", border: "1px solid #2a1800", borderRadius: "12px", color: "#f5f5f5", padding: "12px" }}
-                cursor={{ fill: "rgba(249,115,22,0.05)" }}
-              />
-              <Bar dataKey="calories" radius={[8, 8, 0, 0]} name="Calories">
-                {chartData.map((entry, i) => (
-                  <Cell
-                    key={i}
-                    fill={entry.day === todayShort
-                      ? "#f97316" : "rgba(249,115,22,0.2)"}
-                  />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Quick Log */}
-        <div className="flex-1 glass-card rounded-2xl p-8 flex flex-col min-w-[320px]">
-          <h2 className="text-lg font-bold text-text mb-6">Quick Log Today</h2>
-          {!showForm ? (
-            <div className="flex flex-col gap-6 flex-1">
-              <button
-                onClick={() => setShowForm(true)}
-                className="btn-orange py-4 rounded-xl flex items-center justify-center gap-3 text-sm font-bold shadow-lg shadow-primary/10 transition-all hover:scale-[1.02]"
-              >
-                <Plus className="w-5 h-5" />
-                {todayLog ? "Update Today's Log" : "Log Today's Progress"}
-              </button>
-              {todayLog && (
-                <div className="mt-2 space-y-4">
-                  <div className="flex justify-between items-center bg-white/5 p-4 rounded-xl border border-white/5">
-                    <span className="text-sm text-text-secondary">Calories consumed</span>
-                    <span className="text-lg font-black text-primary">{todayLog.caloriesConsumed} kcal</span>
-                  </div>
-                  <div className="flex justify-between items-center bg-white/5 p-4 rounded-xl border border-white/5">
-                    <span className="text-sm text-text-secondary">Water intake</span>
-                    <span className="text-lg font-black text-blue-400">{todayLog.waterIntake}L</span>
-                  </div>
-                  {todayLog.workout && (
-                    <div className="flex justify-between items-center bg-white/5 p-4 rounded-xl border border-white/5">
-                      <span className="text-sm text-text-secondary">Workout session</span>
-                      <span className="text-base font-bold text-text">{todayLog.workout}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-              {!todayLog && (
-                <div className="flex-1 flex items-center justify-center opacity-40">
-                  <div className="text-center">
-                    <Scale className="w-12 h-12 text-text-secondary mx-auto mb-3" />
-                    <p className="text-sm text-text-secondary">Waiting for your first entry...</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-5 flex-1 animate-slide-up">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs text-text-secondary font-bold uppercase tracking-wider mb-2">Calories (kcal)</label>
-                  <input
-                    type="number"
-                    className="input-dark text-base py-3 px-4"
-                    placeholder="e.g. 1800"
-                    value={form.calories}
-                    onChange={(e) => setForm((f) => ({ ...f, calories: e.target.value }))}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-text-secondary font-bold uppercase tracking-wider mb-2">Water (L)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    className="input-dark text-base py-3 px-4"
-                    placeholder="e.g. 2.0"
-                    value={form.water}
-                    onChange={(e) => setForm((f) => ({ ...f, water: e.target.value }))}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-text-secondary font-bold uppercase tracking-wider mb-2">Steps</label>
-                  <input
-                    type="number"
-                    className="input-dark text-base py-3 px-4"
-                    placeholder="e.g. 8500"
-                    value={form.steps}
-                    onChange={(e) => setForm((f) => ({ ...f, steps: e.target.value }))}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-text-secondary font-bold uppercase tracking-wider mb-2">Workout Description</label>
-                  <input
-                    type="text"
-                    className="input-dark text-base py-3 px-4"
-                    placeholder="e.g. Leg Day + Cardio"
-                    value={form.workout}
-                    onChange={(e) => setForm((f) => ({ ...f, workout: e.target.value }))}
-                  />
-                </div>
-              </div>
-              <div className="flex gap-4 mt-auto pt-4">
-                <button
-                  onClick={() => setShowForm(false)}
-                  className="flex-1 py-3.5 rounded-xl border-2 border-white/5 text-text-secondary text-sm font-bold hover:border-white/10 hover:text-text transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="flex-1 btn-orange py-3.5 rounded-xl text-sm font-bold shadow-lg shadow-primary/20"
-                >
-                  {saving ? "Saving…" : "Save Log"}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* BMR info bar */}
-      {bmr > 0 && (
-        <div className="glass-card-orange rounded-3xl p-6 md:p-8 flex flex-col lg:flex-row gap-8 items-start lg:items-center justify-between animate-glow-pulse">
-          <div className="flex flex-wrap gap-12 items-center">
+          <div className="h-64 flex items-end justify-between gap-4 px-2">
             {[
-              { label: "BMR", value: `${bmr.toLocaleString()} kcal`, desc: "Base metabolism" },
-              { label: "TDEE", value: `${calculateTDEE(bmr, (user?.activityLevel || "sedentary") as ActivityLevel).toLocaleString()} kcal`, desc: "Maintenance" },
-              { label: "Target", value: `${calorieTarget.toLocaleString()} kcal`, desc: `Goal: ${user?.goalType ?? "maintain"}` },
-            ].map(({ label, value, desc }) => (
-              <div key={label} className="min-w-[140px]">
-                <p className="text-xs text-text-secondary font-bold uppercase tracking-widest mb-1.5 opacity-70">{label}</p>
-                <p className="text-2xl font-black text-primary tracking-tight">{value}</p>
-                <p className="text-xs text-text-secondary mt-1">{desc}</p>
+              { day: "Mon", fill: "75%" },
+              { day: "Tue", fill: "85%" },
+              { day: "Wed", fill: "95%" },
+              { day: "Thu", fill: "60%" },
+              { day: "Fri", fill: "80%" },
+              { day: "Sat", fill: "40%" },
+              { day: "Sun", fill: "82%" },
+            ].map(({ day, fill }) => (
+              <div key={day} className="flex-1 flex flex-col items-center gap-3 h-full">
+                <div className="w-full relative group flex flex-col items-center justify-end h-full">
+                  <div className="w-full bg-primary/10 rounded-t-md absolute bottom-0 h-[90%] border-t border-primary/20"></div>
+                  <div
+                    className="w-2/3 bg-primary rounded-t-md z-10 transition-all group-hover:brightness-110 shadow-lg shadow-primary/20"
+                    style={{ height: fill }}
+                  ></div>
+                </div>
+                <span className="text-xs text-slate-400 font-medium">{day}</span>
               </div>
             ))}
           </div>
-          <div className="hidden xl:block h-12 w-[2px] bg-primary/20 rounded-full" />
-          <div className="flex-1 max-w-[200px] hidden md:block">
-            <p className="text-[10px] text-text-secondary italic leading-relaxed">
-              Based on the <strong className="text-primary">Mifflin-St Jeor</strong> formula for elite accuracy.
-            </p>
+          <div className="flex gap-4 mt-8 justify-center">
+            <div className="flex items-center gap-2">
+              <div className="size-3 bg-primary rounded-full shadow-[0_0_8px_rgba(242,108,13,0.5)]"></div>
+              <span className="text-xs text-slate-500">Actual Calories</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="size-3 bg-primary/20 rounded-full border border-primary/40"></div>
+              <span className="text-xs text-slate-500">Daily Target</span>
+            </div>
           </div>
         </div>
-      )}
+        
+        {/* Recent Meals */}
+        <div className="bg-white dark:bg-background-dark border border-slate-200 dark:border-primary/10 rounded-xl p-6 shadow-sm flex flex-col">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="font-bold text-lg text-slate-900 dark:text-white">Recent Logged Meals</h3>
+            <button className="text-primary text-sm font-bold hover:underline">View All</button>
+          </div>
+          <div className="space-y-4 flex-1">
+            {[
+              { name: "Grilled Chicken Salad", time: "Lunch • 1:45 PM", icon: "lunch_dining", cal: 450, tag: "High Protein" },
+              { name: "Oatmeal with Berries", time: "Breakfast • 8:30 AM", icon: "breakfast_dining", cal: 320, tag: "Fiber Rich" },
+              { name: "Greek Yogurt", time: "Snack • 11:00 AM", icon: "icecream", cal: 150, tag: "Dairy" }
+            ].map((meal, idx) => (
+              <div key={idx} className="flex items-center gap-4 p-3 hover:bg-primary/5 rounded-xl transition-all cursor-pointer border border-transparent hover:border-primary/20">
+                <div className="size-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-primary">{meal.icon}</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h4 className="font-bold text-sm text-slate-900 dark:text-white truncate">{meal.name}</h4>
+                  <p className="text-xs text-slate-500">{meal.time}</p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="font-bold text-sm text-primary">{meal.cal} kcal</p>
+                  <p className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">{meal.tag}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-6 pt-6 border-t border-slate-100 dark:border-primary/10">
+            <div className="flex justify-between items-center text-sm">
+              <span className="text-slate-500 font-medium">Today&apos;s Macros</span>
+              <div className="flex gap-4">
+                <div className="flex items-center gap-1">
+                  <span className="size-2 bg-primary rounded-full shadow-[0_0_4px_rgba(242,108,13,0.5)]"></span>
+                  <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300">P: 120g</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="size-2 bg-slate-400 rounded-full"></span>
+                  <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300">C: 180g</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="size-2 bg-slate-600 rounded-full"></span>
+                  <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300">F: 60g</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

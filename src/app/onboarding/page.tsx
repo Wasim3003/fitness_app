@@ -1,320 +1,190 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { Zap, ArrowRight, ArrowLeft, X, User, Activity, Target, CheckCircle2, Loader2 } from "lucide-react";
-import { calculateBMR, calculateTDEE, calculateGoalCalories, ACTIVITY_LABELS, ActivityLevel, GoalType } from "@/lib/fitness";
-
-const STEPS = ["Account", "Body Metrics", "Your Goal", "Review"];
+import Link from "next/link";
+import React from "react";
 
 export default function OnboardingPage() {
-  const router = useRouter();
-  const [step, setStep] = useState(0);
-  const [loading, setLoading] = useState(false);
-  
-  const [formData, setFormData] = useState({
-    age: 25,
-    gender: "male" as "male" | "female",
-    height: 175,
-    weight: 75,
-    activityLevel: "moderate" as ActivityLevel,
-    goalType: "maintain" as GoalType,
-  });
-
-  // Live estimates
-  const bmr = calculateBMR(formData.gender, formData.weight, formData.height, formData.age);
-  const tdee = calculateTDEE(bmr, formData.activityLevel);
-  const goalCals = calculateGoalCalories(tdee, formData.goalType);
-
-  function update<K extends keyof typeof formData>(key: K, value: typeof formData[K]) {
-    setFormData((prev) => ({ ...prev, [key]: value }));
-  }
-
-  async function handleFinish() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/user/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, onboarded: true }),
-      });
-      if (res.ok) {
-        router.push("/dashboard");
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const progress = ((step + 1) / STEPS.length) * 100;
-
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between px-6 md:px-12 py-4 border-b border-border">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-            <Zap className="w-4 h-4 text-white" />
+    <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100">
+      {/* Navigation */}
+      <header className="flex items-center justify-between border-b border-primary/20 bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-md px-6 md:px-10 py-4 sticky top-0 z-50">
+        <div className="flex items-center gap-3">
+          <div className="bg-primary p-1.5 rounded-lg flex items-center justify-center text-white">
+            <span className="material-symbols-outlined text-2xl">monitoring</span>
           </div>
-          <span className="font-bold">FitTrack <span className="text-primary">Pro</span></span>
+          <h2 className="text-xl font-bold leading-tight tracking-tight">FitTrack <span className="text-primary">Pro</span></h2>
         </div>
-        <button onClick={() => router.push("/")} className="text-muted hover:text-text transition-colors">
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-
-      <div className="flex-1 flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-3xl">
-          {/* Progress */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-4">
+          <Link href="/" className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 dark:bg-primary/10 hover:bg-primary/20 transition-colors">
+            <span className="material-symbols-outlined text-slate-700 dark:text-primary">close</span>
+          </Link>
+        </div>
+      </header>
+      
+      <main className="flex-1 flex flex-col items-center py-8 px-4 md:px-0 relative z-10">
+        <div className="max-w-[800px] w-full flex flex-col gap-8">
+          {/* Progress Tracker */}
+          <div className="flex flex-col gap-3 px-4">
+            <div className="flex gap-6 justify-between items-end">
               <div>
-                <div className="text-xs text-text-secondary font-medium">STEP {String(step + 1).padStart(2, "0")} OF {String(STEPS.length).padStart(2, "0")}</div>
-                <div className="text-xl font-bold text-text">{STEPS[step]}</div>
+                <p className="text-slate-500 dark:text-primary/60 text-xs font-bold uppercase tracking-widest">Step 02 of 04</p>
+                <p className="text-xl font-semibold">Personal Metrics</p>
               </div>
-              <div className="text-sm text-primary font-semibold">{Math.round(progress)}% Complete</div>
+              <p className="text-primary text-sm font-bold">40% Complete</p>
             </div>
-            <div className="progress-bar">
-              <div className="progress-fill transition-all duration-500" style={{ width: `${progress}%` }} />
+            <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-primary/10 overflow-hidden">
+              <div className="h-full rounded-full bg-primary shadow-[0_0_10px_rgba(242,108,13,0.3)] transition-all" style={{ width: "40%" }}></div>
             </div>
           </div>
-
-          <div className="flex flex-col md:flex-row gap-6">
-            {/* Left: Form */}
-            <div className="flex-[3] animate-slide-up">
-              {step === 0 && (
-                <StepAccount formData={formData} update={update} />
-              )}
-              {step === 1 && (
-                <StepBodyMetrics formData={formData} update={update} />
-              )}
-              {step === 2 && (
-                <StepGoal formData={formData} update={update} />
-              )}
-              {step === 3 && (
-                <StepReview formData={formData} bmr={bmr} tdee={tdee} goalCals={goalCals} />
-              )}
-            </div>
-
-            {/* Right: Real-time estimates */}
-            <div className="flex-[2]">
-              <div className="glass-card rounded-2xl p-6 sticky top-6">
-                <div className="flex items-center gap-2 mb-4">
-                  <Activity className="w-4 h-4 text-primary" />
-                  <span className="text-sm font-semibold text-text">Real-time Estimates</span>
+          
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            {/* Form Section */}
+            <div className="lg:col-span-7 flex flex-col gap-6 p-4">
+              <div className="flex flex-col gap-2">
+                <h1 className="text-3xl font-bold tracking-tight">Body Composition</h1>
+                <p className="text-slate-500 dark:text-slate-400">Enter your details for accurate BMR and TDEE calculations.</p>
+              </div>
+              
+              <div className="flex flex-col gap-6">
+                {/* Gender Toggle */}
+                <div className="flex flex-col gap-3">
+                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Gender</label>
+                  <div className="flex h-12 w-full items-center justify-center rounded-xl bg-slate-100 dark:bg-primary/5 p-1 border border-slate-200 dark:border-primary/10">
+                    <label className="flex cursor-pointer h-full grow items-center justify-center rounded-lg px-2 transition-all has-[:checked]:bg-white dark:has-[:checked]:bg-primary has-[:checked]:text-slate-900 dark:has-[:checked]:text-white text-slate-500 dark:text-slate-400 font-bold shadow-sm has-[:checked]:shadow-md">
+                      <span className="truncate">Male</span>
+                      <input defaultChecked className="hidden" name="gender" type="radio"/>
+                    </label>
+                    <label className="flex cursor-pointer h-full grow items-center justify-center rounded-lg px-2 transition-all has-[:checked]:bg-white dark:has-[:checked]:bg-primary has-[:checked]:text-slate-900 dark:has-[:checked]:text-white text-slate-500 dark:text-slate-400 font-bold shadow-sm has-[:checked]:shadow-md">
+                      <span className="truncate">Female</span>
+                      <input className="hidden" name="gender" type="radio"/>
+                    </label>
+                  </div>
                 </div>
-
-                <div className="space-y-4">
-                  <div className="glass-card-orange rounded-xl p-4">
-                    <div className="text-xs text-text-secondary font-medium mb-1 uppercase tracking-wide">Basal Metabolic Rate</div>
-                    <div className="text-3xl font-black text-primary">{bmr.toLocaleString()}</div>
-                    <div className="text-xs text-text-secondary">kcal/day</div>
-                  </div>
-
-                  <div className="glass-card-orange rounded-xl p-4">
-                    <div className="text-xs text-text-secondary font-medium mb-1 uppercase tracking-wide">Daily Expenditure</div>
-                    <div className="text-3xl font-black text-primary">{tdee.toLocaleString()}</div>
-                    <div className="text-xs text-text-secondary">kcal/day</div>
-                  </div>
-
-                  <div className="glass-card rounded-xl p-4">
-                    <div className="text-xs text-text-secondary font-medium mb-3 uppercase tracking-wide">Recommended Macro Split</div>
-                    <div className="flex gap-1 mb-2">
-                      <div className="h-2 rounded-full bg-orange-500" style={{ width: "40%" }} />
-                      <div className="h-2 rounded-full bg-orange-300" style={{ width: "35%" }} />
-                      <div className="h-2 rounded-full bg-orange-700" style={{ width: "25%" }} />
-                    </div>
-                    <div className="flex text-xs text-text-secondary gap-4">
-                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-500 inline-block"/>40% PRO</span>
-                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-300 inline-block"/>35% CHO</span>
-                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-700 inline-block"/>25% FAT</span>
-                    </div>
-                  </div>
-
-                  <div className="glass-card rounded-xl p-4 text-xs text-text-secondary leading-relaxed italic">
-                    &ldquo;Based on your {formData.goalType} goal, aim for {goalCals.recommended.toLocaleString()} kcal per day with your activity level.&rdquo;
+                
+                {/* Numeric Inputs */}
+                <div className="grid grid-cols-2 gap-4">
+                  <label className="flex flex-col gap-2">
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Age</span>
+                    <input className="w-full rounded-xl border border-slate-200 dark:border-primary/20 bg-white dark:bg-primary/5 p-4 text-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600 text-slate-900 dark:text-white" placeholder="25" type="number"/>
+                  </label>
+                  <label className="flex flex-col gap-2">
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Height (cm)</span>
+                    <input className="w-full rounded-xl border border-slate-200 dark:border-primary/20 bg-white dark:bg-primary/5 p-4 text-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600 text-slate-900 dark:text-white" placeholder="180" type="number"/>
+                  </label>
+                </div>
+                
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Current Weight (kg)</span>
+                  <input className="w-full rounded-xl border border-slate-200 dark:border-primary/20 bg-white dark:bg-primary/5 p-4 text-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600 text-slate-900 dark:text-white" placeholder="75.5" type="number"/>
+                </label>
+                
+                {/* Activity Level */}
+                <div className="flex flex-col gap-3">
+                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Activity Level</label>
+                  <select defaultValue="Moderately Active (3-5 days/week)" className="w-full rounded-xl border border-slate-200 dark:border-primary/20 bg-white dark:bg-primary/5 p-4 text-base focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-slate-900 dark:text-white cursor-pointer">
+                    <option>Sedentary (Little to no exercise)</option>
+                    <option>Lightly Active (1-3 days/week)</option>
+                    <option>Moderately Active (3-5 days/week)</option>
+                    <option>Very Active (6-7 days/week)</option>
+                    <option>Extra Active (Physical job + training)</option>
+                  </select>
+                </div>
+                
+                {/* Goal Selection */}
+                <div className="flex flex-col gap-3">
+                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Your Primary Goal</label>
+                  <div className="grid grid-cols-3 gap-3">
+                    <button className="flex flex-col items-center justify-center p-4 rounded-xl border border-slate-200 dark:border-primary/20 bg-white dark:bg-primary/5 hover:border-primary transition-all group">
+                      <span className="material-symbols-outlined text-slate-400 group-hover:text-primary mb-1">trending_down</span>
+                      <span className="text-xs font-bold uppercase">Cut</span>
+                    </button>
+                    <button className="flex flex-col items-center justify-center p-4 rounded-xl border-2 border-primary bg-primary/10 text-primary shadow-[0_0_15px_rgba(242,108,13,0.15)]">
+                      <span className="material-symbols-outlined mb-1">balance</span>
+                      <span className="text-xs font-bold uppercase">Maintain</span>
+                    </button>
+                    <button className="flex flex-col items-center justify-center p-4 rounded-xl border border-slate-200 dark:border-primary/20 bg-white dark:bg-primary/5 hover:border-primary transition-all group">
+                      <span className="material-symbols-outlined text-slate-400 group-hover:text-primary mb-1">trending_up</span>
+                      <span className="text-xs font-bold uppercase">Bulk</span>
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
+            
+            {/* Live Results Sidebar */}
+            <div className="lg:col-span-5">
+              <div className="sticky top-24 flex flex-col gap-6 p-6 rounded-2xl bg-slate-100 dark:bg-primary/5 border border-slate-200 dark:border-primary/10">
+                <h3 className="text-lg font-bold flex items-center gap-2">
+                  <span className="material-symbols-outlined text-primary">analytics</span>
+                  Real-time Estimates
+                </h3>
 
-          {/* Navigation */}
-          <div className="flex items-center justify-between mt-8">
-            <button
-              onClick={() => setStep((s) => Math.max(0, s - 1))}
-              disabled={step === 0}
-              className="flex items-center gap-2 px-6 py-3 rounded-full border border-border text-text-secondary hover:text-primary hover:border-primary transition-all disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium"
-            >
-              <ArrowLeft className="w-4 h-4" />
+                <div className="flex flex-col gap-4">
+                  {/* BMR Card */}
+                  <div className="bg-white dark:bg-background-dark p-4 rounded-xl shadow-sm border border-slate-100 dark:border-primary/5 transition-all hover:border-primary/30">
+                    <div className="flex justify-between items-start mb-1">
+                      <p className="text-slate-500 text-xs font-bold uppercase tracking-wider">Basal Metabolic Rate</p>
+                      <span className="material-symbols-outlined text-slate-300 dark:text-slate-600 text-sm">info</span>
+                    </div>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-3xl font-bold text-primary">1,745</span>
+                      <span className="text-slate-500 text-sm font-medium">kcal/day</span>
+                    </div>
+                  </div>
+
+                  {/* TDEE Card */}
+                  <div className="bg-white dark:bg-background-dark p-4 rounded-xl shadow-sm border border-slate-100 dark:border-primary/5 transition-all hover:border-primary/30">
+                    <div className="flex justify-between items-start mb-1">
+                      <p className="text-slate-500 text-xs font-bold uppercase tracking-wider">Daily Expenditure</p>
+                      <span className="material-symbols-outlined text-slate-300 dark:text-slate-600 text-sm">info</span>
+                    </div>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-3xl font-bold text-primary">2,350</span>
+                      <span className="text-slate-500 text-sm font-medium">kcal/day</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <p className="text-[10px] text-slate-400 uppercase font-bold tracking-[0.15em] text-center">Recommended Macro Split</p>
+                    <div className="mt-4 flex h-3 w-full overflow-hidden rounded-full">
+                      <div className="h-full bg-primary" style={{ width: "40%" }} title="Protein"></div>
+                      <div className="h-full bg-primary/60" style={{ width: "35%" }} title="Carbs"></div>
+                      <div className="h-full bg-primary/30" style={{ width: "25%" }} title="Fats"></div>
+                    </div>
+                    <div className="mt-3 flex justify-between text-[10px] font-bold text-slate-500">
+                      <div className="flex items-center gap-1"><span className="size-2 rounded-full bg-primary"></span> 40% PRO</div>
+                      <div className="flex items-center gap-1"><span className="size-2 rounded-full bg-primary/60"></span> 35% CHO</div>
+                      <div className="flex items-center gap-1"><span className="size-2 rounded-full bg-primary/30"></span> 25% FAT</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 p-4 rounded-xl bg-primary/10 border border-primary/20">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed italic">
+                    &quot;Based on your maintenance goal, aim for 2,350 kcal per day to keep your current weight with your activity level.&quot;
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          {/* Footer Navigation */}
+          <div className="flex items-center justify-between p-4 mt-4 border-t border-slate-200 dark:border-primary/10">
+            <Link href="/" className="flex items-center gap-2 text-slate-500 font-bold hover:text-primary transition-colors">
+              <span className="material-symbols-outlined">arrow_back</span>
               Back
-            </button>
-
-            {step < STEPS.length - 1 ? (
-              <button
-                onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
-                className="btn-orange flex items-center gap-2 px-8 py-3 text-sm font-semibold rounded-full"
-              >
-                Next Step
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                onClick={handleFinish}
-                disabled={loading}
-                className="btn-orange flex items-center gap-2 px-8 py-3 text-sm font-semibold rounded-full disabled:opacity-50"
-              >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <><CheckCircle2 className="w-4 h-4" /> Launch Dashboard</>}
-              </button>
-            )}
+            </Link>
+            <Link href="/dashboard" className="bg-primary hover:bg-primary/90 text-white px-8 py-4 rounded-xl font-bold text-lg shadow-lg shadow-primary/20 transition-all transform hover:scale-[1.02] flex items-center gap-2">
+              Next Step
+              <span className="material-symbols-outlined">arrow_forward</span>
+            </Link>
           </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Step Components ───────────────────────────────────────────────────────────
-
-function StepAccount({ formData, update }: { formData: any; update: any }) {
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-text mb-1">Personal Info</h2>
-        <p className="text-text-secondary text-sm">Tell us a bit about yourself to personalize your experience.</p>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-text-secondary mb-3">Gender</label>
-        <div className="flex flex-col sm:flex-row gap-3">
-          {(["male", "female"] as const).map((g) => (
-            <button
-              key={g}
-              onClick={() => update("gender", g)}
-              className={`flex-1 py-3 rounded-xl font-semibold text-sm capitalize transition-all ${
-                formData.gender === g
-                  ? "bg-primary text-white shadow-orange-md"
-                  : "glass-card text-text-secondary hover:text-primary hover:border-primary/30"
-              }`}
-            >
-              {g.charAt(0).toUpperCase() + g.slice(1)}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function StepBodyMetrics({ formData, update }: { formData: any; update: any }) {
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-text mb-1">Body Composition</h2>
-        <p className="text-text-secondary text-sm">Enter your details for accurate BMR and TDEE calculations.</p>
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="flex-1">
-          <label className="block text-sm font-medium text-text-secondary mb-2">Age</label>
-          <input type="number" className="input-dark" placeholder="25" value={formData.age}
-            onChange={(e) => update("age", parseInt(e.target.value) || 25)} min={15} max={90} />
-        </div>
-        <div className="flex-1">
-          <label className="block text-sm font-medium text-text-secondary mb-2">Height (cm)</label>
-          <input type="number" className="input-dark" placeholder="175" value={formData.height}
-            onChange={(e) => update("height", parseFloat(e.target.value) || 175)} min={100} max={250} />
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-text-secondary mb-2">Current Weight (kg)</label>
-        <input type="number" className="input-dark" placeholder="75.5" value={formData.weight}
-          onChange={(e) => update("weight", parseFloat(e.target.value) || 75)} min={30} max={300} step={0.5} />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-text-secondary mb-2">Activity Level</label>
-        <select
-          className="input-dark appearance-none"
-          value={formData.activityLevel}
-          onChange={(e) => update("activityLevel", e.target.value as ActivityLevel)}
-        >
-          {Object.entries(ACTIVITY_LABELS).map(([key, label]) => (
-            <option key={key} value={key} style={{ background: "#1a1000" }}>{label}</option>
-          ))}
-        </select>
-      </div>
-    </div>
-  );
-}
-
-function StepGoal({ formData, update }: { formData: any; update: any }) {
-  const goals = [
-    { key: "cut", icon: "📉", label: "CUT", desc: "Lose body fat, preserve muscle" },
-    { key: "maintain", icon: "⚖️", label: "MAINTAIN", desc: "Keep current weight, improve composition" },
-    { key: "bulk", icon: "📈", label: "BULK", desc: "Build muscle mass, gain strength" },
-  ] as const;
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-text mb-1">Your Primary Goal</h2>
-        <p className="text-text-secondary text-sm">Choose your main fitness objective for personalized recommendations.</p>
-      </div>
-
-      <div className="space-y-3">
-        {goals.map((g) => (
-          <button
-            key={g.key}
-            onClick={() => update("goalType", g.key)}
-            className={`w-full flex items-center gap-4 p-4 rounded-xl border text-left transition-all ${
-              formData.goalType === g.key
-                ? "border-primary bg-primary/10 shadow-orange-sm"
-                : "glass-card hover:border-border-bright"
-            }`}
-          >
-            <span className="text-2xl">{g.icon}</span>
-            <div>
-              <div className={`font-bold text-sm ${formData.goalType === g.key ? "text-primary" : "text-text"}`}>{g.label}</div>
-              <div className="text-xs text-text-secondary">{g.desc}</div>
-            </div>
-            {formData.goalType === g.key && (
-              <CheckCircle2 className="w-5 h-5 text-primary ml-auto" />
-            )}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function StepReview({ formData, bmr, tdee, goalCals }: { formData: any; bmr: number; tdee: number; goalCals: any }) {
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-text mb-1">Your Fitness Profile</h2>
-        <p className="text-text-secondary text-sm">Review your personalized plan before launching your dashboard.</p>
-      </div>
-
-      <div className="space-y-3">
-        {[
-          { label: "Gender", value: formData.gender },
-          { label: "Age", value: `${formData.age} years` },
-          { label: "Height", value: `${formData.height} cm` },
-          { label: "Weight", value: `${formData.weight} kg` },
-          { label: "Activity Level", value: formData.activityLevel },
-          { label: "Goal", value: formData.goalType.toUpperCase() },
-          { label: "BMR", value: `${bmr.toLocaleString()} kcal/day` },
-          { label: "TDEE", value: `${tdee.toLocaleString()} kcal/day` },
-          { label: "Target Calories", value: `${goalCals.recommended.toLocaleString()} kcal/day` },
-        ].map((row) => (
-          <div key={row.label} className="flex items-center justify-between py-2 border-b border-border/50">
-            <span className="text-sm text-text-secondary">{row.label}</span>
-            <span className="text-sm font-semibold text-text capitalize">{row.value}</span>
-          </div>
-        ))}
-      </div>
+      </main>
+      
+      {/* Background Decoration */}
+      <div className="fixed top-0 right-0 -z-10 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="fixed bottom-0 left-0 -z-10 w-[300px] h-[300px] bg-primary/10 rounded-full blur-[100px] pointer-events-none"></div>
     </div>
   );
 }

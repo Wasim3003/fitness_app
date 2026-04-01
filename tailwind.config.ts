@@ -2,9 +2,8 @@ import type { Config } from "tailwindcss";
 
 const config: Config = {
   content: [
-    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
     extend: {
@@ -15,10 +14,10 @@ const config: Config = {
         "surface-3": "#331D12",
         border: "rgba(255, 255, 255, 0.08)",
         "border-bright": "rgba(255, 255, 255, 0.15)",
-        primary: "#FF7A1A",
-        "primary-dark": "#E66300",
-        "primary-glow": "rgba(255, 122, 26, 0.2)",
-        "primary-glow-bright": "rgba(255, 122, 26, 0.4)",
+        primary: "#f26c0d",
+        "primary-dark": "#e05800",
+        "primary-glow": "rgba(242, 108, 13, 0.2)",
+        "primary-glow-bright": "rgba(242, 108, 13, 0.4)",
         muted: "#6b7280",
         "muted-foreground": "#9ca3af",
         text: "#FFFFFF",
@@ -27,10 +26,13 @@ const config: Config = {
         warning: "#F59E0B",
         info: "#3B82F6",
         danger: "#EF4444",
+        "background-light": "#f8f7f5",
+        "background-dark": "#221710",
       },
       fontFamily: {
         sans: ["Inter", "sans-serif"],
         mono: ["JetBrains Mono", "monospace"],
+        display: ["Space Grotesk", "sans-serif"],
       },
       backgroundImage: {
         "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
